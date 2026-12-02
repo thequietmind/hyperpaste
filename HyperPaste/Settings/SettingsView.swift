@@ -7,12 +7,13 @@ struct SettingsView: View {
         TabView {
             Tab("General", systemImage: "gearshape") {
                 GeneralSettingsView()
+                    .frame(width: 480, height: 365)
             }
             Tab("Tabs", systemImage: "rectangle.3.group") {
                 TabsSettingsView()
+                    .frame(width: 480, height: 330)
             }
         }
-        .frame(width: 480, height: 330)
         .background(SettingsWindowConfigurator())
     }
 }
@@ -40,29 +41,21 @@ private struct GeneralSettingsView: View {
     @State private var startsAtLogin = false
     @State private var pasteStatus: AutoPasterStatus = .denied
     @AppStorage(PanelPositionStore.modeKey) private var panelPositionMode: PanelPositionMode = .default
+    @AppStorage(PastePreferences.pasteAutomaticallyKey) private var pastesAutomatically = true
 
     private let loginItemService = LoginItemService()
     private let autoPaster = AutoPaster()
 
     var body: some View {
         Form {
-            HStack(alignment: .center, spacing: 12) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Start at login")
-                    Text("Launch HyperPaste automatically when you log in.")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
-
-                Spacer(minLength: 16)
-
-                Toggle("Start at login", isOn: Binding(
+            switchRow(
+                "Start at login",
+                detail: "Launch HyperPaste automatically when you log in.",
+                isOn: Binding(
                     get: { startsAtLogin },
                     set: updateStartAtLogin
-                ))
-                .toggleStyle(.switch)
-                .labelsHidden()
-            }
+                )
+            )
 
             LabeledContent {
                 Picker("Window position", selection: $panelPositionMode) {
@@ -88,8 +81,16 @@ private struct GeneralSettingsView: View {
                 Text("Opens HyperPaste with the Pinned tab selected.")
             }
 
-            LabeledContent("Paste") {
-                pasteStatusContent
+            switchRow(
+                "Paste automatically",
+                detail: "Paste the chosen item into the app you were using. When off, it’s copied to the clipboard for you to paste.",
+                isOn: $pastesAutomatically
+            )
+
+            if pastesAutomatically {
+                LabeledContent("Paste") {
+                    pasteStatusContent
+                }
             }
         }
         .formStyle(.grouped)
@@ -98,6 +99,27 @@ private struct GeneralSettingsView: View {
             for await _ in NotificationCenter.default.notifications(named: NSApplication.didBecomeActiveNotification) {
                 refreshStatus()
             }
+        }
+    }
+
+    private func switchRow(
+        _ title: LocalizedStringKey,
+        detail: LocalizedStringKey,
+        isOn: Binding<Bool>
+    ) -> some View {
+        HStack(alignment: .center, spacing: 12) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title)
+                Text(detail)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+
+            Spacer(minLength: 16)
+
+            Toggle(title, isOn: isOn)
+                .toggleStyle(.switch)
+                .labelsHidden()
         }
     }
 

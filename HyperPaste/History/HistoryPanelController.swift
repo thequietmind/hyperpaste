@@ -16,6 +16,7 @@ final class HistoryPanelController: NSObject {
     /// status from the panel and hid it.
     private var menuBarPressDismissalUptime: TimeInterval?
     private let positionStore: PanelPositionStore
+    private let pastePreferences: PastePreferences
     /// True while the app moves the panel itself, so only the user's own
     /// moves are remembered.
     private var isPositioningPanel = false
@@ -26,10 +27,12 @@ final class HistoryPanelController: NSObject {
         store: ClipboardStore,
         autoPaster: AutoPaster,
         onboardingPresenter: AutoPasteOnboardingPresenter,
-        positionStore: PanelPositionStore = PanelPositionStore()
+        positionStore: PanelPositionStore = PanelPositionStore(),
+        pastePreferences: PastePreferences = PastePreferences()
     ) {
         self.store = store
         self.positionStore = positionStore
+        self.pastePreferences = pastePreferences
         self.autoPaster = autoPaster
         self.onboardingPresenter = onboardingPresenter
         super.init()
@@ -112,15 +115,20 @@ final class HistoryPanelController: NSObject {
         previousApplication = nil
         dismiss()
 
-        switch autoPaster.status {
-        case .granted:
+        switch PasteHandoff.resolve(
+            pastesAutomatically: pastePreferences.pastesAutomatically,
+            accessStatus: autoPaster.status
+        ) {
+        case .paste:
             Task { [autoPaster] in
                 await autoPaster.handOffAndPaste(to: target)
             }
-        case .denied:
+        case .requestAccess:
             autoPaster.requestAccessibilityAccess()
             target?.activate(options: [])
             onboardingPresenter.presentIfNeeded(autoPaster: autoPaster)
+        case .returnToApp:
+            target?.activate(options: [])
         }
     }
 
