@@ -20,6 +20,7 @@ struct HistoryView: View {
     @State private var selectionAnchorIndex: Int?
     @State private var isSearchFocused = false
     @State private var pasteInProgress = false
+    @AppStorage(HistoryFilterOrder.userDefaultsKey) private var storedFilterOrder = ""
     @FocusState private var isHistoryFocused: Bool
 
     private static let mouseActivationCommitDelay: Duration = .milliseconds(300)
@@ -51,6 +52,10 @@ struct HistoryView: View {
         return categoryFiltered.filter { $0.searchableText.contains(lower) }
     }
 
+    private var orderedFilters: [HistoryFilter] {
+        HistoryFilterOrder.filters(from: storedFilterOrder)
+    }
+
     private var hasMultipleSelection: Bool {
         selectedItemIDs.count > 1
     }
@@ -79,6 +84,7 @@ struct HistoryView: View {
             }
 
             FilterPillsRow(
+                filters: orderedFilters,
                 selected: selectedFilter,
                 onSelect: selectFilter
             )
@@ -217,7 +223,7 @@ struct HistoryView: View {
     }
 
     private func selectFilter(offset: Int) {
-        let filters = HistoryFilter.allCases
+        let filters = orderedFilters
         guard let currentIndex = filters.firstIndex(of: selectedFilter), !filters.isEmpty else { return }
         let nextIndex = (currentIndex + offset + filters.count) % filters.count
         selectFilter(filters[nextIndex])
@@ -458,13 +464,14 @@ private enum PasteActivation {
 }
 
 private struct FilterPillsRow: View {
+    let filters: [HistoryFilter]
     let selected: HistoryFilter
     let onSelect: (HistoryFilter) -> Void
 
     var body: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 6) {
-                ForEach(HistoryFilter.allCases, id: \.self) { filter in
+                ForEach(filters, id: \.self) { filter in
                     FilterPill(
                         title: filter.titleKey,
                         systemImage: filter.systemImage,

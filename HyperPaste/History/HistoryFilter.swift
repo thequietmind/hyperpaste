@@ -1,7 +1,7 @@
 import SwiftUI
 import UniformTypeIdentifiers
 
-enum HistoryFilter: Hashable, CaseIterable, Sendable {
+enum HistoryFilter: String, Hashable, CaseIterable, Sendable {
     case all
     case text
     case code

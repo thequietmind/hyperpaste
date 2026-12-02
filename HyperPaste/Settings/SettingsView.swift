@@ -8,6 +8,9 @@ struct SettingsView: View {
             Tab("General", systemImage: "gearshape") {
                 GeneralSettingsView()
             }
+            Tab("Tabs", systemImage: "rectangle.3.group") {
+                TabsSettingsView()
+            }
         }
         .frame(width: 480, height: 330)
         .background(SettingsWindowConfigurator())
@@ -158,6 +161,56 @@ private struct GeneralSettingsView: View {
     private func refreshStatus() {
         startsAtLogin = loginItemService.isEnabled
         pasteStatus = autoPaster.status
+    }
+}
+
+private struct TabsSettingsView: View {
+    @AppStorage(HistoryFilterOrder.userDefaultsKey) private var storedOrder = ""
+
+    private var movableFilters: [HistoryFilter] {
+        HistoryFilterOrder.movableFilters(from: storedOrder)
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("Drag to reorder the tabs in the history panel. All always comes first.")
+                .font(.callout)
+                .foregroundStyle(.secondary)
+
+            List {
+                ForEach(movableFilters, id: \.self) { filter in
+                    HStack(spacing: 10) {
+                        Image(systemName: filter.systemImage)
+                            .foregroundStyle(.secondary)
+                            .frame(width: 20)
+                        Text(filter.titleKey)
+                        Spacer()
+                        Image(systemName: "line.3.horizontal")
+                            .foregroundStyle(.tertiary)
+                            .accessibilityHidden(true)
+                    }
+                    .padding(.vertical, 4)
+                }
+                .onMove(perform: move)
+            }
+            .listStyle(.bordered(alternatesRowBackgrounds: false))
+            .scrollDisabled(true)
+
+            HStack {
+                Spacer()
+                Button("Restore Default Order") {
+                    storedOrder = ""
+                }
+                .disabled(storedOrder.isEmpty)
+            }
+        }
+        .padding(20)
+    }
+
+    private func move(from source: IndexSet, to destination: Int) {
+        var filters = movableFilters
+        filters.move(fromOffsets: source, toOffset: destination)
+        storedOrder = HistoryFilterOrder.storedValue(for: filters)
     }
 }
 
