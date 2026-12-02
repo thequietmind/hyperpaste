@@ -12,6 +12,9 @@ final class HistoryPanelController: NSObject {
     private var activationObserver: Any?
     private var lastExternalApplication: NSRunningApplication?
     private var previousApplication: NSRunningApplication?
+    /// System uptime of the last time a press in the menu bar took key
+    /// status from the panel and hid it.
+    private var menuBarPressDismissalUptime: TimeInterval?
 
     private static let panelSize = NSSize(width: 600, height: 600)
 
@@ -73,13 +76,28 @@ final class HistoryPanelController: NSObject {
         panel?.orderOut(nil)
     }
 
+    /// Toggles the panel from the status item.
+    ///
+    /// The status item is hosted out of process: pressing it deactivates the
+    /// app first, so `windowDidResignKey` hides the panel, and only then is
+    /// the click replayed into the app (tens of milliseconds later, with a
+    /// fresh timestamp). By the time this runs the panel already looks
+    /// hidden; without this check the click would reopen it.
     func toggle() {
         if let panel, panel.isVisible {
             dismiss()
-        } else {
-            show()
+            return
         }
+        if let dismissedAt = menuBarPressDismissalUptime {
+            menuBarPressDismissalUptime = nil
+            if ProcessInfo.processInfo.systemUptime - dismissedAt < Self.menuBarPressToggleWindow {
+                return
+            }
+        }
+        show()
     }
+
+    private static let menuBarPressToggleWindow: TimeInterval = 0.5
 
     private func commitAndDismiss() {
         let target = previousApplication
@@ -318,7 +336,27 @@ final class HistoryPanelController: NSObject {
 extension HistoryPanelController: NSWindowDelegate {
     func windowDidResignKey(_ notification: Notification) {
         if panel?.attachedSheet != nil { return }
+        guard panel?.isVisible == true else { return }
+        menuBarPressDismissalUptime = Self.isPressingInMenuBar()
+            ? ProcessInfo.processInfo.systemUptime
+            : nil
         dismiss()
+    }
+}
+
+extension HistoryPanelController {
+    /// Whether the left mouse button is down inside a screen's menu bar.
+    fileprivate static func isPressingInMenuBar() -> Bool {
+        guard NSEvent.pressedMouseButtons & 1 != 0 else { return false }
+        let location = NSEvent.mouseLocation
+        guard let screen = NSScreen.screens.first(where: {
+            NSMouseInRect(location, $0.frame, false)
+        }) else { return false }
+        let menuBarHeight = max(
+            screen.frame.maxY - screen.visibleFrame.maxY,
+            NSStatusBar.system.thickness
+        )
+        return location.y >= screen.frame.maxY - menuBarHeight
     }
 }
 

@@ -89,6 +89,9 @@ struct HistoryView: View {
         .padding(EdgeInsets(top: 14, leading: 14, bottom: 12, trailing: 14))
         .frame(width: 600, height: 600, alignment: .top)
         .ignoresSafeArea(.container, edges: .top)
+        // Empty space between the controls (the strip above the search
+        // field in particular) drags the borderless panel.
+        .background { WindowDragArea() }
         .background(.regularMaterial)
         .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
         .overlay {
