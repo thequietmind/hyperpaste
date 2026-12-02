@@ -15,15 +15,21 @@ final class HistoryPanelController: NSObject {
     /// System uptime of the last time a press in the menu bar took key
     /// status from the panel and hid it.
     private var menuBarPressDismissalUptime: TimeInterval?
+    private let positionStore: PanelPositionStore
+    /// True while the app moves the panel itself, so only the user's own
+    /// moves are remembered.
+    private var isPositioningPanel = false
 
     private static let panelSize = NSSize(width: 600, height: 600)
 
     init(
         store: ClipboardStore,
         autoPaster: AutoPaster,
-        onboardingPresenter: AutoPasteOnboardingPresenter
+        onboardingPresenter: AutoPasteOnboardingPresenter,
+        positionStore: PanelPositionStore = PanelPositionStore()
     ) {
         self.store = store
+        self.positionStore = positionStore
         self.autoPaster = autoPaster
         self.onboardingPresenter = onboardingPresenter
         super.init()
@@ -63,10 +69,12 @@ final class HistoryPanelController: NSObject {
             )
             .modelContainer(store.container)
         )
+        isPositioningPanel = true
         panel.contentViewController = host
         panel.setFrame(NSRect(origin: panel.frame.origin, size: Self.panelSize), display: false)
+        position(panel: panel)
+        isPositioningPanel = false
 
-        positionCentered(panel: panel)
         NSApp.activate(ignoringOtherApps: true)
         panel.makeKeyAndOrderFront(nil)
         installDeleteKeyMonitorIfNeeded()
@@ -320,9 +328,21 @@ final class HistoryPanelController: NSObject {
         return panel
     }
 
-    private func positionCentered(panel: NSPanel) {
+    private func position(panel: NSPanel) {
         let mouseLocation = NSEvent.mouseLocation
-        let screen = NSScreen.screens.first(where: { $0.frame.contains(mouseLocation) }) ?? NSScreen.main
+        let pointerScreen = NSScreen.screens.first(where: { $0.frame.contains(mouseLocation) }) ?? NSScreen.main
+        if let origin = positionStore.restoredOrigin(
+            panelSize: panel.frame.size,
+            displays: NSScreen.screens.map(\.panelDisplay),
+            pointerDisplay: pointerScreen?.panelDisplay
+        ) {
+            panel.setFrameOrigin(origin)
+        } else {
+            positionCentered(panel: panel, on: pointerScreen)
+        }
+    }
+
+    private func positionCentered(panel: NSPanel, on screen: NSScreen?) {
         guard let visible = screen?.visibleFrame else { return }
         let panelSize = panel.frame.size
         let origin = NSPoint(
@@ -334,6 +354,14 @@ final class HistoryPanelController: NSObject {
 }
 
 extension HistoryPanelController: NSWindowDelegate {
+    func windowDidMove(_ notification: Notification) {
+        guard !isPositioningPanel, let panel, panel.isVisible else { return }
+        positionStore.save(
+            panelFrame: panel.frame,
+            displays: NSScreen.screens.map(\.panelDisplay)
+        )
+    }
+
     func windowDidResignKey(_ notification: Notification) {
         if panel?.attachedSheet != nil { return }
         guard panel?.isVisible == true else { return }

@@ -9,7 +9,7 @@ struct SettingsView: View {
                 GeneralSettingsView()
             }
         }
-        .frame(width: 480, height: 310)
+        .frame(width: 480, height: 330)
         .background(SettingsWindowConfigurator())
     }
 }
@@ -36,6 +36,7 @@ private struct SettingsWindowConfigurator: NSViewRepresentable {
 private struct GeneralSettingsView: View {
     @State private var startsAtLogin = false
     @State private var pasteStatus: AutoPasterStatus = .denied
+    @AppStorage(PanelPositionStore.modeKey) private var panelPositionMode: PanelPositionMode = .default
 
     private let loginItemService = LoginItemService()
     private let autoPaster = AutoPaster()
@@ -58,6 +59,19 @@ private struct GeneralSettingsView: View {
                 ))
                 .toggleStyle(.switch)
                 .labelsHidden()
+            }
+
+            LabeledContent {
+                Picker("Window position", selection: $panelPositionMode) {
+                    Text("Centered").tag(PanelPositionMode.centered)
+                    Text("Remember per monitor").tag(PanelPositionMode.perMonitor)
+                    Text("Remember per desk setup").tag(PanelPositionMode.perSetup)
+                }
+                .labelsHidden()
+                .fixedSize()
+            } label: {
+                Text("Window position")
+                Text(panelPositionDetail)
             }
 
             LabeledContent("Activation Shortcut") {
@@ -96,6 +110,17 @@ private struct GeneralSettingsView: View {
         name == .showPinnedHistory
             ? String(localized: "This shortcut is already used by the Pinned Items Shortcut.")
             : String(localized: "This shortcut is already used by the Activation Shortcut.")
+    }
+
+    private var panelPositionDetail: LocalizedStringKey {
+        switch panelPositionMode {
+        case .centered:
+            "Opens centered on the screen with the pointer."
+        case .perMonitor:
+            "Opens on the screen with the pointer, where you last moved it on that screen."
+        case .perSetup:
+            "Remembers a separate spot for each combination of connected monitors."
+        }
     }
 
     @ViewBuilder
