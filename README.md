@@ -11,6 +11,8 @@
 Fast. Native. Private.
 
 [Download for macOS](https://github.com/thequietmind/hyperpaste/releases/latest) •
+[Website](https://hyperpaste.io/) •
+[User guide](https://hyperpaste.io/mac-clipboard-history/) •
 [Report an Issue](https://github.com/thequietmind/hyperpaste/issues) •
 [Discussions](https://github.com/thequietmind/hyperpaste/discussions)
 
