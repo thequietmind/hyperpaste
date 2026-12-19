@@ -3,8 +3,8 @@
 # Verifies that a built HyperPaste.app cannot open network connections of its
 # own: the app and every nested Mach-O executable must be validly signed, have
 # com.apple.security.app-sandbox set to boolean true, and carry neither network
-# entitlement. Entitlements are read from the code signatures, not from the
-# source .entitlements file.
+# entitlement, in every architecture slice. Entitlements are read from the code
+# signatures, not from the source .entitlements file.
 #
 # Usage: Scripts/verify-no-network.sh path/to/HyperPaste.app
 
@@ -29,40 +29,68 @@ is_macho_executable() {
 	file -b "$1" | grep -q 'Mach-O.*executable'
 }
 
-# Prints the signed entitlements of the code at $1 and rejects it unless it is
-# sandboxed and has no network entitlements.
+# PlistBuddy -x prints the value as a standalone plist document; the value is
+# boolean true only when the document body is exactly <true/>.
+is_boolean_true() {
+	local key=$1 entitlements=$2 value_plist
+	value_plist=$("$PLIST_BUDDY" -x -c "Print :$key" "$entitlements" 2> /dev/null) || return 1
+	[[ $(sed '1,/^<plist/d; /^<\/plist>/,$d' <<< "$value_plist" | tr -d '[:space:]') == '<true/>' ]]
+}
+
+# Signatures and entitlements are per architecture, so a universal binary is
+# checked slice by slice.
 check_code() {
-	local path=$1
-	local entitlements="$work_dir/entitlements.plist"
+	local path=$1 executable=$2
 	local verify_errors="$work_dir/verify.err"
 
 	echo
 	echo "Checking $path"
 
-	if ! codesign --verify --strict "$path" 2> "$verify_errors"; then
+	if ! codesign --verify --strict --all-architectures "$path" 2> "$verify_errors"; then
 		reject "$path" "code signature is missing or invalid: $(tr '\n' ' ' < "$verify_errors")"
 		return
 	fi
 
-	if ! codesign -d --entitlements - --xml "$path" > "$entitlements" 2> "$verify_errors"; then
-		reject "$path" "could not read signed entitlements: $(tr '\n' ' ' < "$verify_errors")"
+	local architectures
+	if ! architectures=$(lipo -archs "$executable" 2> "$verify_errors"); then
+		reject "$path" "could not read architectures: $(tr '\n' ' ' < "$verify_errors")"
+		return
+	fi
+
+	local architecture
+	for architecture in $architectures; do
+		check_entitlements "$path" "$architecture"
+	done
+}
+
+# Prints the signed entitlements of one architecture of the code at $1 and
+# rejects it unless it is sandboxed and has no network entitlements.
+check_entitlements() {
+	local path=$1 architecture=$2
+	local label="$path [$architecture]"
+	local entitlements="$work_dir/entitlements.plist"
+	local extract_errors="$work_dir/extract.err"
+
+	echo "  Architecture: $architecture"
+
+	if ! codesign -d --arch "$architecture" --entitlements - --xml "$path" > "$entitlements" 2> "$extract_errors"; then
+		reject "$label" "could not read signed entitlements: $(tr '\n' ' ' < "$extract_errors")"
 		return
 	fi
 
 	if [[ ! -s $entitlements ]]; then
 		echo '  Signed entitlements: none'
-		reject "$path" "$SANDBOX_KEY is missing (no signed entitlements)"
+		reject "$label" "$SANDBOX_KEY is missing (no signed entitlements)"
 		return
 	fi
 
 	echo '  Signed entitlements:'
 	"$PLIST_BUDDY" -c 'Print' "$entitlements" | sed 's/^/    /'
 
-	local sandbox_value
-	if ! sandbox_value=$("$PLIST_BUDDY" -x -c "Print :$SANDBOX_KEY" "$entitlements" 2> /dev/null); then
-		reject "$path" "$SANDBOX_KEY is missing"
-	elif [[ $sandbox_value != *'<true/>'* ]]; then
-		reject "$path" "$SANDBOX_KEY is not boolean true"
+	if ! "$PLIST_BUDDY" -c "Print :$SANDBOX_KEY" "$entitlements" &> /dev/null; then
+		reject "$label" "$SANDBOX_KEY is missing"
+	elif ! is_boolean_true "$SANDBOX_KEY" "$entitlements"; then
+		reject "$label" "$SANDBOX_KEY is not boolean true"
 	else
 		echo "  ok: $SANDBOX_KEY is true"
 	fi
@@ -70,7 +98,7 @@ check_code() {
 	local key value
 	for key in "${NETWORK_KEYS[@]}"; do
 		if value=$("$PLIST_BUDDY" -c "Print :$key" "$entitlements" 2> /dev/null); then
-			reject "$path" "$key is present (value: $value); network access must not be entitled at all"
+			reject "$label" "$key is present (value: $value); network access must not be entitled at all"
 		else
 			echo "  ok: $key is absent"
 		fi
@@ -94,12 +122,16 @@ main() {
 	work_dir=$(mktemp -d)
 	trap 'rm -rf "$work_dir"' EXIT
 
-	check_code "$app"
-
 	local main_executable=''
 	local executable_name
 	if executable_name=$("$PLIST_BUDDY" -c 'Print :CFBundleExecutable' "$app/Contents/Info.plist" 2> /dev/null); then
 		main_executable="$app/Contents/MacOS/$executable_name"
+	fi
+
+	if [[ -f $main_executable ]]; then
+		check_code "$app" "$main_executable"
+	else
+		reject "$app" "bundle has no main executable named by CFBundleExecutable"
 	fi
 
 	local nested_count=0 file
@@ -107,7 +139,7 @@ main() {
 		[[ $file == "$main_executable" ]] && continue
 		is_macho_executable "$file" || continue
 		nested_count=$((nested_count + 1))
-		check_code "$file"
+		check_code "$file" "$file"
 	done < <(find "$app" -type f -print0)
 
 	echo
