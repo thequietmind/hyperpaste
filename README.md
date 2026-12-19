@@ -53,6 +53,7 @@ Built with SwiftUI and AppKit, HyperPaste feels like something that could have s
 - 💻 Code-aware clipboard history
 - 🔒 Local-first storage
 - 🚫 No telemetry
+- 📵 No network access
 - ☁️ No cloud sync
 - 🍎 Native SwiftUI + AppKit
 
@@ -79,11 +80,28 @@ HyperPaste:
 
 - stores everything locally
 - never uploads your clipboard
+- cannot connect to the network
 - contains no analytics
 - contains no advertising
 - requires no account
 
 Sensitive clipboard types and excluded applications are respected whenever possible.
+
+### Verify it yourself
+
+Released builds of HyperPaste run in the macOS App Sandbox without any network entitlement, and you can check this on your own Mac. This command prints the signed entitlements of the installed app:
+
+```sh
+codesign -d --entitlements - /Applications/HyperPaste.app
+```
+
+The output must show `com.apple.security.app-sandbox` as true and must not contain `com.apple.security.network.client` or `com.apple.security.network.server`. Because the app is sandboxed and has neither network entitlement, macOS blocks any network connection HyperPaste itself tries to open.
+
+This guarantee has limits:
+
+- It covers released builds from the Releases page. Debug builds made from source are not sandboxed, because the Debug configuration sets `ENABLE_APP_SANDBOX = NO`.
+- macOS may make its own requests about apps, independently of HyperPaste, such as Gatekeeper checks when an app is opened.
+- **Check for Updates…** opens the Releases page in your default browser, so your browser makes a request, but only when you choose that menu item.
 
 ---
 
@@ -101,6 +119,10 @@ Download the latest release from the Releases page.
 https://github.com/thequietmind/hyperpaste/releases/latest
 
 Requires macOS 15.4 or later.
+
+### Updating
+
+HyperPaste deliberately does not update itself. The menu bar menu shows your installed version, and **Check for Updates…** opens the Releases page in your browser. To update, download the latest release from that page and replace the app in your Applications folder.
 
 ## Build from Source
 
@@ -123,6 +145,14 @@ open HyperPaste.xcodeproj
 ```
 
 Build and run using Xcode.
+
+## Releasing
+
+Before uploading a release, run the no-network guard on the app exported from Xcode. It inspects the signed entitlements of the app and every executable inside it, and fails if any of them is unsandboxed or has a network entitlement.
+
+```sh
+Scripts/verify-no-network.sh path/to/HyperPaste.app
+```
 
 ---
 
