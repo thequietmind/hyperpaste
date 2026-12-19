@@ -13,7 +13,13 @@ struct HyperPasteApp: App {
 }
 
 struct MenuBarMenuContent: View {
+    static let latestReleaseURL = URL(string: "https://github.com/thequietmind/hyperpaste/releases/latest")!
+
     let appDelegate: AppDelegate
+
+    private var marketingVersion: String? {
+        Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
+    }
 
     var body: some View {
         Button {
@@ -37,6 +43,19 @@ struct MenuBarMenuContent: View {
         }
         .buttonStyle(SettingsActivationButtonStyle(appDelegate: appDelegate))
         .keyboardShortcut(",", modifiers: .command)
+
+        Divider()
+
+        if let marketingVersion {
+            Button("Version \(marketingVersion)") {}
+                .disabled(true)
+        }
+
+        Button {
+            NSWorkspace.shared.open(Self.latestReleaseURL)
+        } label: {
+            Label("Check for Updates…", systemImage: "arrow.down.circle")
+        }
 
         Divider()
 
