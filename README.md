@@ -118,11 +118,23 @@ Download the latest release from the Releases page.
 
 https://github.com/thequietmind/hyperpaste/releases/latest
 
+Or install it with Homebrew. Homebrew may ask you to confirm that you trust the cask.
+
+```bash
+brew install --cask thequietmind/tap/hyperpaste
+```
+
 Requires macOS 15.4 or later.
 
 ### Updating
 
 HyperPaste deliberately does not update itself. The menu bar menu shows your installed version, and **Check for Updates…** opens the Releases page in your browser. To update, download the latest release from that page and replace the app in your Applications folder.
+
+If you installed HyperPaste with Homebrew, upgrade it with Homebrew instead.
+
+```bash
+brew upgrade --cask hyperpaste
+```
 
 ## Build from Source
 
@@ -153,6 +165,8 @@ Before uploading a release, run the no-network guard on the app exported from Xc
 ```sh
 Scripts/verify-no-network.sh path/to/HyperPaste.app
 ```
+
+After publishing a release, update `version` and `sha256` in `Casks/hyperpaste.rb` in [thequietmind/homebrew-tap](https://github.com/thequietmind/homebrew-tap), using the checksum of `HyperPaste-vX.Y.Z-macOS.zip`, and push the change.
 
 ---
 
