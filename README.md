@@ -124,6 +124,12 @@ Or install it with Homebrew. Homebrew may ask you to confirm that you trust the 
 brew install --cask thequietmind/tap/hyperpaste
 ```
 
+If you already installed HyperPaste from a download, Homebrew stops because the app is already in your Applications folder. Update it to the latest release first, then let Homebrew take over that copy. Your clipboard history is kept.
+
+```bash
+brew install --cask --adopt thequietmind/tap/hyperpaste
+```
+
 Requires macOS 15.4 or later.
 
 ### Updating
